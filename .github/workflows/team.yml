@@ -1,23 +1,36 @@
-name: cloudchasers-pipeline
-on: workflow_dispatch
+name: Devops-pipeline
+
+on:
+  workflow_dispatch:
 
 jobs:
-  build-jobs:
+  build-job:
     runs-on: ubuntu-latest
-    steps:
-      - name: checkout code
-        uses: actions/checkout@v6
-        with:
-          ref: main
 
-      - name: get pem file
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Get PEM file
         run: |
-          echo "${{secrets.team1}}" > Cloudchasers-7key.pem
-          chmod 400 Cloudchasers-7key.pem
-          ls -lrsth
-      - name: cp app.py
-        run: scp -o StrictHostKeyChecking=no -i Cloudchasers-7key.pem app.py ec2-user@3.110.154.201:/home/ec2-user/
-      - name: cp req.txt
-        run: scp -o StrictHostKeyChecking=no -i Cloudchasers-7key.pem requirements.txt ec2-user@3.110.154.201:/home/ec2-user/ 
-      - name: run app
-        run: ssh -o StrictHostKeyChecking=no -i Cloudchasers-7key.pem ec2-user@3.110.154.201: "cd /home/ec2-user && python3 -m venv venv && source venv/bin/activate && pip3 install -r requirements.txt && python3 app.py"
+          echo "${{ secrets.team1 }}" > key.pem
+          chmod 400 key.pem
+
+      - name: Copy app.py to EC2
+        run: |
+          scp -o StrictHostKeyChecking=no -i key.pem app.py ec2-user@3.110.154.201:/home/ec2-user/
+
+      - name: Copy requirements.txt to EC2
+        run: |
+          scp -o StrictHostKeyChecking=no -i key.pem requirements.txt ec2-user@3.110.154.201:/home/ec2-user/
+
+      - name: Run app on EC2
+        run: |
+          ssh -o StrictHostKeyChecking=no -i key.pem ec2-user@3.110.154.201 << 'EOF'
+            cd /home/ec2-user
+            python3 -m venv venv
+            source venv/bin/activate
+            pip install --upgrade pip
+            pip install -r requirements.txt
+            nohup python app.py > output.log 2>&1 &
+          EOF
